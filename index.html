@@ -214,7 +214,10 @@ function parseDraft(text){
     const n=(L[i+1]||'').replace(/^[^가-힣A-Za-z0-9(「\[]+/,''), k=bare(subj);
     if(n&&(end.test(n)||(k.length>bare(title).length+1&&k.slice(-bare(n).length-2).includes(bare(n).slice(0,4)))))title+=' '+n;
   }
-  const w=field('일시','회의일시'), when=w.v, d=when.match(/(\d{4})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})/);
+  const day=/(\d{4})\s*[.,\-\/년]\s*(\d{1,2})\s*[.,\-\/월]\s*(\d{1,2})/;
+  let w=field('일시','회의일시');
+  if(!day.test(w.v)){const j=L.findIndex(s=>day.test(s)&&/^.{0,10}?[:;：]/.test(s)&&/\d\s*[:：]\s*\d{2}|\d\s*시/.test(s.replace(day,'')));if(j>=0)w={v:L[j].replace(/^.{0,10}?[:;：]\s*/,''),i:j}} // "일시" 글자를 잘못 읽으면 날짜와 시간이 함께 있는 항목 줄
+  const when=w.v, d=when.match(day);
   const rest=d?when.slice(d.index+d[0].length):when, T=[];
   let pm='';
   for(const m of rest.matchAll(/(오전|오후)?\s*(\d{1,2})\s*(?:[:：]\s*(\d{2})|시\s*(?:(\d{1,2})\s*분)?)/g)){
@@ -246,8 +249,9 @@ function vote(list,rank=()=>0){
 function merge(texts){
   const P=texts.map(parseDraft), md=/\s*\(\s*(\d{1,2})\s*[\/.]\s*(\d{1,2})\s*\)\s*$/, most=l=>{const c={};l.filter(Boolean).forEach(x=>c[x]=(c[x]||0)+1);return Object.keys(c).sort((a,b)=>c[b]-c[a])[0]||''};
   const tail=most(P.map(p=>{const m=p.title.match(md);return m?`(${m[1]}/${m[2]})`:''}));
+  // 화면 글꼴의 "AI"는 "시"로 읽히는 일이 잦아, 홀로 떨어진 "시"는 AI로 본다.
   // 과제번호는 본문에도 나오므로, 표가 갈리면 문서 전체에서 더 자주 나온 번호를 쓴다.
-  const body=texts.join(' '), name=vote(P.flatMap(p=>[p.title,p.subj]).map(s=>s.replace(md,'')),t=>/^\d+번$/.test(t)?body.split(t).length:0);
+  const body=texts.join(' '), name=vote(P.flatMap(p=>[p.title,p.subj]).map(s=>s.replace(md,'').replace(/(^|\s)[시씨](?=\s|$)/g,'$1AI')),t=>/^\d+번$/.test(t)?body.split(t).length:0);
   return {title:name&&name+tail,date:most(P.map(p=>p.date)),from:most(P.map(p=>p.from)),to:most(P.map(p=>p.to)),place:vote(P.map(p=>fixPlace(p.place)))};
 }
 
